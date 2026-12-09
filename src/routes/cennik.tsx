@@ -31,10 +31,75 @@ type Pkg = {
   name: string;
   sessions: string;
   price: string;
+  oldPrice?: string;
   perSession?: string;
+  oldPerSession?: string;
   featured?: boolean;
   note?: string;
 };
+
+function parsePrice(price: string) {
+  return Number(price.replace(/\s/g, "").replace(",", "."));
+}
+
+function formatPrice(price: number) {
+  return price
+    .toFixed(2)
+    .replace(".00", "")
+    .replace(".", ",")
+    .replace(/(\d)(?=(\d{3})+(?:,|$))/g, "$1 ");
+}
+
+function discountedPrice(price: string) {
+  return formatPrice(parsePrice(price) * 0.9);
+}
+
+function DiscountedPrice({
+  price,
+  oldPrice,
+  className = "",
+}: {
+  price: string;
+  oldPrice?: string;
+  className?: string;
+}) {
+  const old = oldPrice ?? price;
+  const current = oldPrice ? price : discountedPrice(price);
+
+  return (
+    <span className={`inline-flex flex-col leading-tight ${className}`}>
+      <span className="text-muted-foreground line-through whitespace-nowrap">{old} zł</span>
+      <strong className="gold-text whitespace-nowrap">{current} zł</strong>
+    </span>
+  );
+}
+
+function DiscountedText({ text, oldText }: { text: string; oldText?: string }) {
+  if (oldText) {
+    return (
+      <span className="inline-flex flex-col leading-tight">
+        <span className="text-muted-foreground line-through whitespace-nowrap">{oldText}</span>
+        <strong className="gold-text whitespace-nowrap">{text}</strong>
+      </span>
+    );
+  }
+
+  const match = text.match(/^(\d(?:[\d\s]*,?\d*)?)\s*zł(.*)$/);
+  if (!match) return <span>{text}</span>;
+
+  const oldPrice = match[1].trim();
+  const suffix = match[2];
+  return (
+    <span className="inline-flex flex-col leading-tight">
+      <span className="text-muted-foreground line-through whitespace-nowrap">
+        {oldPrice} zł{suffix}
+      </span>
+      <strong className="gold-text whitespace-nowrap">
+        {discountedPrice(oldPrice)} zł{suffix}
+      </strong>
+    </span>
+  );
+}
 
 function PackageGrid({ items }: { items: Pkg[] }) {
   return (
@@ -55,11 +120,18 @@ function PackageGrid({ items }: { items: Pkg[] }) {
           )}
           <div className="text-xs uppercase tracking-[0.3em] text-gold">{p.sessions}</div>
           <h3 className="mt-3 text-2xl">{p.name}</h3>
-          <div className="mt-6 flex items-baseline gap-2">
-            <span className="font-display text-5xl gold-text">{p.price}</span>
-            <span className="text-sm text-muted-foreground">zł</span>
+          <div className="mt-6">
+            <DiscountedPrice
+              price={p.price}
+              oldPrice={p.oldPrice}
+              className="font-display text-5xl"
+            />
           </div>
-          {p.perSession && <div className="mt-1 text-xs text-muted-foreground">{p.perSession}</div>}
+          {p.perSession && (
+            <div className="mt-1 text-xs text-muted-foreground">
+              <DiscountedText text={p.perSession} oldText={p.oldPerSession} />
+            </div>
+          )}
           {p.note && <div className="mt-4 text-sm text-muted-foreground">{p.note}</div>}
         </div>
       ))}
@@ -72,9 +144,13 @@ function PriceRow({ name, price, note }: { name: string; price: string; note?: s
     <div className="flex items-baseline justify-between gap-6 py-5 border-b border-border/60 last:border-0">
       <div>
         <div className="text-base">{name}</div>
-        {note && <div className="text-xs text-muted-foreground mt-1">{note}</div>}
+        {note && (
+          <div className="text-xs text-muted-foreground mt-1">
+            <DiscountedText text={note} />
+          </div>
+        )}
       </div>
-      <div className="font-display text-2xl gold-text whitespace-nowrap">{price} zł</div>
+      <DiscountedPrice price={price} className="font-display text-2xl whitespace-nowrap" />
     </div>
   );
 }
@@ -94,11 +170,11 @@ function Cennik() {
         <div className="rounded-2xl border border-gold/50 bg-gradient-to-r from-gold/20 via-gold/10 to-transparent p-6 md:p-8 shadow-[0_0_35px_rgba(219,167,87,0.12)]">
           <div className="text-[11px] uppercase tracking-[0.38em] text-gold">Promocja otwarcia</div>
           <p className="mt-3 text-2xl md:text-4xl font-semibold leading-tight text-foreground">
-            1 trening lub zabieg -50% <span className="text-muted-foreground">oraz</span> pakiety
-            -20%
+            1 trening lub zabieg -10% <span className="text-muted-foreground">oraz</span> pakiety
+            -10%
           </p>
           <p className="mt-2 text-base md:text-lg text-muted-foreground">
-            Promocja obowiązuje przez 1 miesiąc od otwarcia studia, do 24.11.2026.
+            Promocja obowiązuje do końca grudnia.
           </p>
         </div>
       </section>
@@ -178,7 +254,9 @@ function Cennik() {
                 name: "Trening próbny",
                 sessions: "1 trening",
                 price: "49",
+                oldPrice: "59",
                 perSession: "49 zł / osoba",
+                oldPerSession: "59 zł / osoba",
               },
               {
                 name: "Kolejny trening",
@@ -201,8 +279,10 @@ function Cennik() {
               {
                 name: "Pakiet 8 treningów",
                 sessions: "8 treningów",
-                price: "640",
-                perSession: "80 zł / osoba",
+                price: "480",
+                oldPrice: "520",
+                perSession: "60 zł / osoba",
+                oldPerSession: "65 zł / osoba",
               },
               {
                 name: "Pakiet 16 treningów",
@@ -244,7 +324,7 @@ function Cennik() {
             <div className="mt-4">
               <PriceRow name="Sesja pojedyncza" price="70" note="za osobę" />
               <PriceRow name="Pakiet 4 treningi" price="260" note="65 zł / sesja / osoba" />
-              <PriceRow name="Pakiet 8 treningów" price="520" note="65 zł / sesja / osoba" />
+              <PriceRow name="Pakiet 8 treningów" price="480" note="60 zł / sesja / osoba" />
               <PriceRow name="Pakiet 16 treningów" price="880" note="55 zł / sesja / osoba" />
               <PriceRow name="Pakiet 24 treningi" price="1 200" note="50 zł / sesja / osoba" />
             </div>
